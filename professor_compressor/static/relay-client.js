@@ -1,6 +1,10 @@
 // Relay-owned request cancellation, session deadlines, and delivery reconciliation.
 import { UPLOAD_RETRY_STATUSES } from "./shared.js";
 
+// Longer than the relay's 20-minute upload cap, so the relay decides when a
+// slow upload has failed.
+const UPLOAD_REQUEST_TIMEOUT_MS = 25 * 60 * 1000;
+
 export function createRelayClient({
   sessionSecret: SESSION_SECRET,
   expiresInSeconds,
@@ -104,7 +108,7 @@ export function createRelayClient({
       uploadRequest = request;
       request.open("POST", window.location.href);
       request.responseType = "json";
-      request.timeout = 600000;
+      request.timeout = UPLOAD_REQUEST_TIMEOUT_MS;
       request.setRequestHeader("X-Upload-Session", SESSION_SECRET);
       request.setRequestHeader("X-Diagnostic-Run", diagnostic.run());
       request.upload.addEventListener("progress", (event) => {

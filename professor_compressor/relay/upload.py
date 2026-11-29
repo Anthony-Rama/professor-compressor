@@ -27,9 +27,15 @@ from .media_validation import valid_mp4_signature
 logger = logging.getLogger("professor_compressor.application")
 
 DELIVERY_RESPONSE_WAIT_SECONDS = 2
-UPLOAD_DEADLINE_SECONDS = 300
+# Hard cap on one upload attempt. A 220 MiB batch fits at about 1.5 Mbit/s, so a
+# slow but steady connection is not cut off part way through.
+UPLOAD_DEADLINE_SECONDS = 20 * 60
 # Longest wait for the next multipart field or chunk before the upload stalls.
 CHUNK_TIMEOUT_SECONDS = 30
+# Every window must average at least this rate, so a client cannot hold an
+# upload slot for the whole deadline by trickling bytes.
+UPLOAD_RATE_WINDOW_SECONDS = 60
+MIN_UPLOAD_BYTES_PER_SECOND = 32 * 1024
 METADATA_CHUNK_BYTES = 1024
 CLIP_CHUNK_BYTES = 1024 * 1024
 MAX_CAPTION_BYTES = 4000
@@ -80,6 +86,10 @@ class RelayBufferFull(Exception):
     """Reserving another chunk would exceed the shared delivery buffer."""
 
 
+class UploadTooSlow(TimeoutError):
+    """An upload window averaged less than the minimum transfer rate."""
+
+
 class UploadFailureFacts(TypedDict):
     error_code: str
     stage: str
@@ -99,13 +109,25 @@ class UploadProgress:
     received_bytes: int = 0
     # Clip bytes reserved in RelayState; released unless the batch is queued.
     reserved_bytes: int = 0
+    # Start of the current rate window and the bytes received within it.
+    window_started: float = 0.0
+    window_bytes: int = 0
 
     def chunk_timeout(self) -> float:
         return max(0, min(CHUNK_TIMEOUT_SECONDS, self.deadline - time.monotonic()))
 
     def record_chunk(self, size: int) -> None:
+        now = time.monotonic()
         self.received_bytes += size
-        self.last_chunk_at = time.monotonic()
+        self.last_chunk_at = now
+        self.window_bytes += size
+        elapsed = now - self.window_started
+        if elapsed < UPLOAD_RATE_WINDOW_SECONDS:
+            return
+        if self.window_bytes < MIN_UPLOAD_BYTES_PER_SECOND * elapsed:
+            raise UploadTooSlow
+        self.window_started = now
+        self.window_bytes = 0
 
     def failure_facts(self, code: str, attempts: int) -> UploadFailureFacts:
         now = time.monotonic()
@@ -201,8 +223,9 @@ async def read_clip(
     ):
         if not state.try_reserve(len(chunk), limits.max_delivery_buffer_bytes):
             raise RelayBufferFull
-        progress.record_chunk(len(chunk))
+        # Count the reservation before record_chunk, which can raise UploadTooSlow.
         progress.reserved_bytes += len(chunk)
+        progress.record_chunk(len(chunk))
         file_data.extend(chunk)
         if len(file_data) > discord_limit:
             raise ValueError(f"{name} exceeds Discord's current file-size limit.")
@@ -408,7 +431,11 @@ async def receive_results(
     queue = state.queue
     assert queue is not None
 
-    progress = UploadProgress(started=receive_started, last_chunk_at=receive_started)
+    progress = UploadProgress(
+        started=receive_started,
+        last_chunk_at=receive_started,
+        window_started=receive_started,
+    )
     job.relay_upload_attempts += 1
     upload_run = valid_id(request.headers.get("X-Diagnostic-Run")) or job.active_run_id
     upload_slot_held = False
@@ -500,12 +527,18 @@ async def receive_results(
             "delivery_buffer_full",
             retry_after=5,
         )
-    except TimeoutError:
-        track(
-            job,
-            "upload_failed",
-            run_id=upload_run,
-            data=progress.failure_facts("UPLOAD_TIMEOUT", job.relay_upload_attempts),
+    except TimeoutError as error:
+        facts = progress.failure_facts("UPLOAD_TIMEOUT", job.relay_upload_attempts)
+        track(job, "upload_failed", run_id=upload_run, data=facts)
+        logger.warning(
+            "Upload timed out (reference=%s, reason=%s, received=%d of %s bytes "
+            "in %.0fs, idle %.0fs)",
+            job.diagnostic_reference,
+            "too_slow" if isinstance(error, UploadTooSlow) else "stalled_or_deadline",
+            facts["received_bytes"],
+            request.content_length,
+            facts["relay_receive_seconds"],
+            facts["receive_idle_seconds"],
         )
         return json_error(
             "The upload stalled. Please try again.", 408, "upload_timeout"

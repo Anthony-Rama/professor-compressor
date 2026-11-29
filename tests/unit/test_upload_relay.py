@@ -36,9 +36,12 @@ class UploadRelayTests(RelayTestCase):
                 )
                 # Start at t=0; metadata begins just before the total deadline.
                 # Replace the app's time reference, not asyncio's real clock.
-                ticks = iter([0, 0, 0, 299.99])
+                deadline = upload_relay.UPLOAD_DEADLINE_SECONDS
+                ticks = iter([0, 0, 0, deadline - 0.01])
                 clock = Mock(
-                    monotonic=Mock(side_effect=lambda ticks=ticks: next(ticks, 300))
+                    monotonic=Mock(
+                        side_effect=lambda ticks=ticks, end=deadline: next(ticks, end)
+                    )
                 )
                 with (
                     patch.object(
@@ -132,6 +135,53 @@ class UploadRelayTests(RelayTestCase):
         self.assertEqual(facts["received_bytes"], 7)
         self.assertEqual(facts["upload_attempts"], 1)
         self.assertGreaterEqual(facts["receive_idle_seconds"], 0)
+        self.assertEqual(self.runtime.relay.active_uploads, 0)
+        self.assertEqual(self.runtime.relay.buffered_bytes, 0)
+        self.assertTrue(self.runtime.relay.queue.empty())
+        self.assertIs(job.state, JobState.CLAIMED)
+
+    async def test_trickled_upload_times_out_and_releases_resources(self):
+        job = self.job()
+        now = [0.0]
+        clock = Mock(monotonic=Mock(side_effect=lambda: now[0]))
+
+        async def trickle(size):
+            now[0] += 20
+            return b"x" * 1024
+
+        field = Mock(name="field")
+        field.name = "clips"
+        field.filename = "clip.mp4"
+        field.read_chunk = AsyncMock(side_effect=trickle)
+        reader = Mock(next=AsyncMock(return_value=field))
+        request = Mock(
+            content_type="multipart/form-data",
+            multipart=AsyncMock(return_value=reader),
+            content_length=1_000_000,
+        )
+        request.headers = {}
+        with (
+            patch.object(
+                self.runtime.sessions, "session_access", return_value=(job, None)
+            ),
+            patch.object(self.runtime.rate_limiter, "retry_after", return_value=None),
+            patch.object(self.runtime.alerts, "schedule"),
+            patch.object(self.runtime.tracker, "track") as tracked,
+            patch.object(upload_relay, "time", clock),
+            self.assertLogs("professor_compressor.application", "WARNING") as logs,
+        ):
+            response = await self.runtime.session_routes.receive_results(request)
+        self.assertEqual(response.status, 408)
+        self.assertIn("upload_timeout", response.text)
+        facts = next(
+            call.kwargs["data"]
+            for call in tracked.call_args_list
+            if call.args[1] == "upload_failed"
+        )
+        self.assertEqual(facts["error_code"], "UPLOAD_TIMEOUT")
+        self.assertEqual(facts["received_bytes"], 3 * 1024)
+        self.assertIn("reason=too_slow", logs.output[0])
+        self.assertIn("received=3072 of 1000000 bytes in 60s", logs.output[0])
         self.assertEqual(self.runtime.relay.active_uploads, 0)
         self.assertEqual(self.runtime.relay.buffered_bytes, 0)
         self.assertTrue(self.runtime.relay.queue.empty())
@@ -379,6 +429,50 @@ class RelayAlertFailureTests(RelayTestCase):
         self.assertEqual(queue.qsize(), 1)
         self.assertEqual(self.runtime.relay.active_uploads, 0)
         self.assertGreater(self.runtime.relay.buffered_bytes, 0)
+
+
+class UploadProgressTests(unittest.TestCase):
+    def progress_at(self, clock: Mock) -> upload_relay.UploadProgress:
+        clock.monotonic.return_value = 0
+        return upload_relay.UploadProgress(
+            started=0,
+            last_chunk_at=0,
+            window_started=0,
+            deadline=upload_relay.UPLOAD_DEADLINE_SECONDS,
+        )
+
+    def test_steady_slow_upload_continues_past_five_minutes(self) -> None:
+        clock = Mock()
+        with patch.object(upload_relay, "time", clock):
+            progress = self.progress_at(clock)
+            # About 2.4 Mbit/s for ten minutes, like a slow home connection.
+            for second in range(1, 601):
+                clock.monotonic.return_value = second
+                progress.record_chunk(300_000)
+            self.assertEqual(progress.received_bytes, 180_000_000)
+            self.assertEqual(
+                progress.chunk_timeout(), upload_relay.CHUNK_TIMEOUT_SECONDS
+            )
+
+    def test_upload_below_minimum_rate_for_a_window_is_too_slow(self) -> None:
+        clock = Mock()
+        with patch.object(upload_relay, "time", clock):
+            progress = self.progress_at(clock)
+            for second in range(1, 60):
+                clock.monotonic.return_value = second
+                progress.record_chunk(1024)
+            clock.monotonic.return_value = 60
+            with self.assertRaises(upload_relay.UploadTooSlow):
+                progress.record_chunk(1024)
+
+    def test_upload_stops_at_the_hard_deadline(self) -> None:
+        clock = Mock()
+        with patch.object(upload_relay, "time", clock):
+            progress = self.progress_at(clock)
+            clock.monotonic.return_value = upload_relay.UPLOAD_DEADLINE_SECONDS - 10
+            self.assertEqual(progress.chunk_timeout(), 10)
+            clock.monotonic.return_value = upload_relay.UPLOAD_DEADLINE_SECONDS
+            self.assertEqual(progress.chunk_timeout(), 0)
 
 
 class ResultNameTests(unittest.TestCase):
