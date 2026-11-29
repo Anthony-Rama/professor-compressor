@@ -60,6 +60,7 @@ __THEME_CSS__
     <button id="tab-failures" role="tab" aria-selected="false" aria-controls="panel-failures" data-tab="failures" tabindex="-1">Failures</button>
     <button id="tab-performance" role="tab" aria-selected="false" aria-controls="panel-performance" data-tab="performance" tabindex="-1">Performance</button>
     <button id="tab-growth" role="tab" aria-selected="false" aria-controls="panel-growth" data-tab="growth" tabindex="-1">Growth</button>
+    <button id="tab-usage" role="tab" aria-selected="false" aria-controls="panel-usage" data-tab="usage" tabindex="-1">Usage</button>
     <button id="tab-sessions" role="tab" aria-selected="false" aria-controls="panel-sessions" data-tab="sessions" tabindex="-1">Sessions</button>
     <button id="tab-system" role="tab" aria-selected="false" aria-controls="panel-system" data-tab="system" tabindex="-1">System</button>
   </div></div>
@@ -96,6 +97,12 @@ __THEME_CSS__
     <section class="card"><h2>Connected servers</h2><p id="servers-caption">Server count recorded with each install or removal.</p><div id="servers-chart" class="trend"></div></section>
     <section class="card"><h2>Daily installs, removals and deliveries</h2><p>UTC days. Removals within a minute of a recorded process start or a new release are marked as likely reconnect artifacts; stored history is unchanged. Category filters do not apply.</p><div id="growth-table" tabindex="0" role="region" aria-label="Daily installs, removals and deliveries, scrolls horizontally on narrow screens"></div></section>
     <div class="three-column"><section class="card"><h2>Input formats</h2><div id="group-input_format"></div></section><section class="card"><h2>Browsers</h2><div id="group-browser"></div></section><section class="card"><h2>Devices</h2><div id="group-device"></div></section></div>
+  </section>
+
+  <section id="panel-usage" role="tabpanel" aria-labelledby="tab-usage" tabindex="0" hidden>
+    <div id="usage-summary" class="stat-grid"></div>
+    <section class="card"><h2>Top servers</h2><p>Most deliveries in the selected window.</p><div id="usage-servers" tabindex="0" role="region" aria-label="Top servers, scrolls horizontally on narrow screens"></div></section>
+    <section class="card"><h2>Top users</h2><p>A name appears after that user's next session.</p><div id="usage-users" tabindex="0" role="region" aria-label="Top users, scrolls horizontally on narrow screens"></div></section>
   </section>
 
   <section id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" tabindex="0" hidden>

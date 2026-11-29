@@ -195,7 +195,7 @@ for (const width of [375, 1440]) {
       await expect(page.locator("#lookup-status")).toContainText(sample.reference);
       await expect(page.locator("#lookup-export")).toBeEnabled();
       await page.screenshot({ path: `/tmp/professor-ops-sessions-${width}.png`, fullPage: true });
-      for (const name of ["Failures", "Performance", "Growth", "System", "Overview"]) {
+      for (const name of ["Failures", "Performance", "Growth", "Usage", "System", "Overview"]) {
         await page.getByRole("tab", { name, exact: true }).click();
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -1034,6 +1034,68 @@ test("overview trend and growth tables follow the selected window", async ({ bro
   }
 });
 
+test("usage tab ranks named servers and users", async ({ browser }) => {
+  // Credentials up front: a challenge counts against the failed-sign-in limit.
+  const context = await browser.newContext({ extraHTTPHeaders: auth });
+  try {
+    const page = await context.newPage();
+    const now = Math.floor(Date.now() / 1000);
+    const row = { sessions: 4, delivered: 3, files: 5, active_days: 2, last_used: now - 7200 };
+    await page.route("**/ops/data?**", (route) =>
+      route.fulfill({
+        json: {
+          storage: { ready: true, retention_days: 90 },
+          window: { days: 7, start: now - 7 * 86400, end: now },
+          totals: { servers: 2, users: 3 },
+          usage: {
+            servers: [
+              { ...row, key: "a".repeat(32), name: "Busy Server", discord_id: "10", users: 2 },
+            ],
+            users: [
+              {
+                ...row,
+                key: "b".repeat(32),
+                name: "regular",
+                discord_id: "1",
+                servers: 1,
+                latest_server: "Busy Server",
+                latest_reference: "PC-0123456789AB",
+              },
+              {
+                ...row,
+                delivered: 1,
+                key: "c".repeat(32),
+                name: null,
+                discord_id: null,
+                servers: 1,
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await page.goto("/ops");
+    await page.getByRole("tab", { name: "Usage", exact: true }).click();
+    const servers = page.locator("#usage-servers");
+    await expect(servers).toContainText("Busy Server");
+    await expect(servers).toContainText("ID 10");
+    await expect(servers).toContainText("3 of 4 sessions");
+    await expect(servers).toContainText("2.0 hours ago");
+    const users = page.locator("#usage-users");
+    await expect(users.locator("tbody tr")).toHaveCount(2);
+    await expect(users.locator("tbody tr").first()).toContainText("regular");
+    await expect(users.locator("tbody tr").first()).toContainText("Busy Server");
+    await expect(users.locator("tbody tr").nth(1)).toContainText("User cccccccc");
+    await expect(users.locator("tbody tr").nth(1)).toContainText("Name not recorded yet");
+    await expect(page.locator("#usage-summary")).toContainText("3");
+    await users.getByRole("button", { name: "PC-0123456789AB" }).click();
+    await expect(page.locator("#panel-sessions")).toBeVisible();
+    await expect(page.locator("#reference")).toHaveValue("PC-0123456789AB");
+  } finally {
+    await context.close();
+  }
+});
+
 test("failure groups open a reference timeline and the summary copies as text", async ({
   browser,
 }) => {
@@ -1140,7 +1202,15 @@ for (const scheme of ["dark", "light"]) {
         await expect(
           page.getByRole("banner").getByRole("button", { name: "Theme: System" }),
         ).toBeVisible();
-        for (const tab of ["Overview", "Failures", "Performance", "Growth", "Sessions", "System"]) {
+        for (const tab of [
+          "Overview",
+          "Failures",
+          "Performance",
+          "Growth",
+          "Usage",
+          "Sessions",
+          "System",
+        ]) {
           await page.getByRole("tab", { name: tab, exact: true }).click();
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

@@ -154,6 +154,8 @@ class Runtime:
 
         self.client.event(self.guild_events.on_guild_join)
         self.client.event(self.guild_events.on_guild_remove)
+        self.client.event(self.guild_events.on_guild_available)
+        self.client.event(self.guild_events.on_guild_update)
         self.client.event(self.lifecycle.on_ready)
         self.tree.command(
             name="compress",

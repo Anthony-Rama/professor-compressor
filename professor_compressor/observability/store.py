@@ -17,7 +17,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 from .contract import (
     CLIENT_EVENTS,
@@ -51,7 +51,27 @@ CREATE INDEX IF NOT EXISTS events_session ON events(session_id, id);
 CREATE INDEX IF NOT EXISTS events_time ON events(at);
 CREATE INDEX IF NOT EXISTS sessions_time ON sessions(created);
 CREATE INDEX IF NOT EXISTS sessions_reference ON sessions(reference);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_key);
+CREATE INDEX IF NOT EXISTS sessions_guild ON sessions(guild_key);
+CREATE TABLE IF NOT EXISTS names (
+ key TEXT PRIMARY KEY, kind TEXT NOT NULL, discord_id TEXT NOT NULL,
+ name TEXT NOT NULL, updated REAL NOT NULL
+);
 """
+# Display names are kept for the operator view; one stays this long after its
+# last session is pruned, so a name recorded just before its session survives.
+NAME_GRACE_SECONDS = 86400
+MAX_NAME_CHARACTERS = 100
+
+
+class NameUpdate(NamedTuple):
+    """A Discord display name for one pseudonymous user or server key."""
+
+    key: str
+    kind: str
+    discord_id: str
+    name: str
+    at: float
 
 
 class StorageHealth(TypedDict):
@@ -93,6 +113,30 @@ class EventStore:
         return hmac.new(
             self._key, f"{kind}:{value}".encode(), hashlib.sha256
         ).hexdigest()[:32]
+
+    def remember_name(self, kind: str, value: object, name: str) -> None:
+        """Queue the current name for a user or server; never raises or waits."""
+        if not self.path or self._stop.is_set() or kind not in {"user", "guild"}:
+            return
+        try:
+            clean = " ".join(str(name or "").split())[:MAX_NAME_CHARACTERS]
+            key = self.pseudonym(kind, value)
+            if not clean or not key:
+                return
+            self._queue.put_nowait(
+                NameUpdate(key, kind, str(value), clean, time.time())
+            )
+        except queue.Full:
+            self.dropped += 1
+        except Exception:
+            self.errors += 1
+
+    def _save_name(self, connection: sqlite3.Connection, update: NameUpdate) -> None:
+        connection.execute(
+            "INSERT INTO names(key,kind,discord_id,name,updated) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(key) DO UPDATE SET name=excluded.name,updated=excluded.updated",
+            update,
+        )
 
     def start(self) -> None:
         if self.path and self._thread is None:
@@ -324,6 +368,12 @@ class EventStore:
             "DELETE FROM sessions WHERE id IN (SELECT id FROM sessions ORDER BY updated DESC LIMIT -1 OFFSET ?)",
             (max(1000, self.max_events // 5),),
         )
+        # A name lives only as long as some retained session refers to it.
+        connection.execute(
+            "DELETE FROM names WHERE updated < ? AND NOT EXISTS("
+            "SELECT 1 FROM sessions WHERE user_key=names.key OR guild_key=names.key)",
+            (time.time() - NAME_GRACE_SECONDS,),
+        )
 
     def _worker(self) -> None:
         connection = None
@@ -345,7 +395,9 @@ class EventStore:
                         # reclaimed space and prevent recovery at the storage cap.
                         connection.commit()
                         last_prune = time.monotonic()
-                    if row is not None:
+                    if isinstance(row, NameUpdate):
+                        self._save_name(connection, row)
+                    elif row is not None:
                         self._save(connection, row)
                     connection.commit()
                 except Exception:

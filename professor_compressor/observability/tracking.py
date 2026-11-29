@@ -9,6 +9,9 @@ from .store import EventStore
 # Log name is part of the operations contract; this code came from application.py.
 logger = logging.getLogger("professor_compressor.application")
 
+# The placeholder used when Discord gives no server name; never stored.
+UNKNOWN_SERVER = "Unknown server"
+
 
 class SessionTracker:
     """Attach session identity to diagnostic events; never raises."""
@@ -44,5 +47,17 @@ class SessionTracker:
                 is_test=job.guild_id in self.settings.diagnostic_test_guild_ids,
                 event_id=event_id,
             )
+            if event == "created":
+                self.event_store.remember_name("user", job.user_id, job.username)
+                self.remember_server(job.guild_id, job.guild_name)
         except Exception:
             logger.warning("Optional session diagnostic could not be recorded")
+
+    def remember_server(self, guild_id: int | None, name: str) -> None:
+        """Record a server's current name for the operator view; never raises."""
+        if guild_id is None or name == UNKNOWN_SERVER:
+            return
+        try:
+            self.event_store.remember_name("guild", guild_id, name)
+        except Exception:
+            logger.warning("Optional server name could not be recorded")

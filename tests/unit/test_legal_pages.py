@@ -40,7 +40,7 @@ class LegalPageTests(unittest.TestCase):
         self.assertIn("never sent to the Service", document)
         self.assertIn("Choosing System removes it", document)
         self.assertIn("copies of selected clips described in section 3", document)
-        self.assertIn("Effective date: November 26, 2026", document)
+        self.assertIn("Effective date: November 29, 2026", document)
 
     def test_terms_cover_content_abuse_and_service_limits(self) -> None:
         document = terms_of_service_html()

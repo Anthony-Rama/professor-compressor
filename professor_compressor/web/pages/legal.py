@@ -8,7 +8,7 @@ from .site import SITE_CSS, site_footer, site_header
 from .theme import THEME_BOOT_SCRIPT, THEME_TOGGLE_LOADER
 
 # Each document keeps its own date; change it only when that document's text changes.
-PRIVACY_EFFECTIVE_DATE = "November 26, 2026"
+PRIVACY_EFFECTIVE_DATE = "November 29, 2026"
 TERMS_EFFECTIVE_DATE = "October 31, 2026"
 
 _SECTION_HEADING = re.compile(r"<h2>((\d+)\. [^<]+)</h2>")
@@ -130,12 +130,14 @@ def privacy_policy_html() -> str:
         depth, pixel format, and audio characteristics when available. Diagnostic
         reports may include engine build and requested processing settings,
         recognized failure categories, exit codes, browser features needed for
-        processing, attempt numbers, and occasional progress checkpoints. Engine
+        processing, attempt numbers, and occasional progress checkpoints. To show
+        the operator which servers and users use the Service most, the dashboard
+        also keeps the current Discord server name, username and their IDs for
+        each server and user in that history. Engine
         messages are classified locally; their raw text is not uploaded as
         diagnostic history. The Service does not collect hardware fingerprints,
         exact available RAM, or browsing history for these reports. It does not
-        store raw user agents,
-        raw Discord identifiers, filenames, captions, private session links,
+        store raw user agents, filenames, captions, private session links,
         credentials, raw error text, or video contents in that event history.</li>
       <li><strong>Optional feedback:</strong> email feedback and support links
         open your email application. No feedback is sent unless you choose to
@@ -200,8 +202,9 @@ def privacy_policy_html() -> str:
       server for up to 90 days, subject to row and storage limits. It survives
       bot restarts. It is available only through the protected operator dashboard.
       Exports and backups must be protected and follow the same retention period.
-      Keyed pseudonyms are used to measure repeat usage without storing raw
-      Discord user/server IDs in this history.</p>
+      Events are keyed by pseudonyms. The server names, usernames and Discord IDs
+      kept with them are deleted within a day after the last history that refers
+      to them.</p>
 
     <h2>7. Cookies, browser storage, and tracking</h2>
     <p>The compressor does not use advertising trackers or third-party analytics.

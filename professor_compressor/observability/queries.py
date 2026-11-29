@@ -133,6 +133,7 @@ def query_dashboard(
             "failures": failures_panel(connection, where, args),
             "percentiles": percentiles_panel(connection, where, args),
             "growth": growth_panel(connection, cutoff, include_tests, process_started),
+            "usage": usage_panel(connection, where, args),
             "store": store_panel(connection, path),
         }
         if search:
@@ -791,6 +792,53 @@ def adoption_panel(connection: sqlite3.Connection, where: str, args: list) -> di
             args,
         ).fetchone()
     )
+
+
+MAX_USAGE_ROWS = 20
+
+
+def usage_panel(connection: sqlite3.Connection, where: str, args: list) -> dict:
+    """The most active servers and users in the window, with stored names.
+
+    Each user row also names the server of that user's latest session.
+    """
+
+    def ranked(key: str, other: str) -> str:
+        # SQLite fills the bare reference and other-key columns from the row
+        # that holds MAX(created), so they belong to the latest session.
+        return (
+            f"SELECT r.*,n.name,n.discord_id,o.name other_name FROM (SELECT s.{key} key, "
+            "COUNT(*) sessions,COALESCE(SUM(s.delivered),0) delivered, "
+            "COALESCE(SUM(CASE WHEN s.delivered=1 THEN s.files ELSE 0 END),0) files, "
+            f"COUNT(DISTINCT NULLIF(s.{other},'')) others, "
+            "COUNT(DISTINCT date(s.created,'unixepoch')) active_days, "
+            f"MAX(s.created) last_used,s.reference latest_reference,s.{other} other_key "
+            f"FROM sessions s WHERE {where} AND s.{key}!='' GROUP BY s.{key} "
+            "ORDER BY delivered DESC,sessions DESC,last_used DESC LIMIT ?) r "
+            "LEFT JOIN names n ON n.key=r.key LEFT JOIN names o ON o.key=r.other_key "
+            "ORDER BY r.delivered DESC,r.sessions DESC,r.last_used DESC"
+        )
+
+    usage: dict = {}
+    for name, key, other in (
+        ("servers", "guild_key", "user_key"),
+        ("users", "user_key", "guild_key"),
+    ):
+        rows = [
+            dict(row)
+            for row in connection.execute(ranked(key, other), [*args, MAX_USAGE_ROWS])
+        ]
+        for row in rows:
+            row.pop("other_key")
+            if name == "servers":
+                # A server's latest user is not shown; only the user count is.
+                row.pop("other_name")
+                row["users"] = row.pop("others")
+            else:
+                row["servers"] = row.pop("others")
+                row["latest_server"] = row.pop("other_name")
+        usage[name] = rows
+    return usage
 
 
 def performance_panel(
