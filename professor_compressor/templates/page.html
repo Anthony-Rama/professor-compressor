@@ -246,6 +246,11 @@ __THEME_CSS__
       .stay-open > .device-small { display: none; }
       .stay-open > .device-large { display: block; }
     }
+    /* Phones and tablets, including a phone held sideways. */
+    .stay-open .mobile-tip { display: none; margin-top: 6px; }
+    @media (max-width: 767px), (pointer: coarse) {
+      .stay-open .mobile-tip { display: block; }
+    }
     .processing-view .stay-open { border-color: var(--warning-border);
                                   background: var(--warning-tint); color: var(--warning-text); }
     .processing-view .stay-open strong { color: var(--warning-text); }
