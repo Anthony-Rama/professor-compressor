@@ -76,7 +76,7 @@ class Settings:
     bot_base_upload_bytes: int = 20 * MIB
     max_result_total_bytes: int = 220 * MIB
     upload_rate_limit_per_minute: int = 8
-    max_concurrent_uploads: int = 2
+    max_concurrent_uploads: int = 4
     delivery_queue_size: int = 8
     delivery_workers: int = 2
     max_delivery_buffer_bytes: int = 400 * MIB
@@ -155,7 +155,7 @@ class Settings:
             upload_rate_limit_per_minute=_integer(
                 "UPLOAD_RATE_LIMIT_PER_MINUTE", 8, minimum=1
             ),
-            max_concurrent_uploads=_integer("MAX_CONCURRENT_UPLOADS", 2, minimum=1),
+            max_concurrent_uploads=_integer("MAX_CONCURRENT_UPLOADS", 4, minimum=1),
             delivery_queue_size=_integer("DELIVERY_QUEUE_SIZE", 8, minimum=1),
             delivery_workers=_integer("DELIVERY_WORKERS", 2, minimum=1),
             max_delivery_buffer_bytes=(
