@@ -15,7 +15,7 @@ workers, and diagnostic store health (stored events, database size, oldest
 event, write errors, drops and queued writes). It ignores the time window and
 filters. During a disconnect the server count is labelled last known; before a
 connection has populated the cache it shows unavailable rather than zero. No
-extra Discord API calls, member intents, guild names or guild IDs are used.
+extra Discord API calls or member intents are used.
 
 Below it, the **window** (24 hours, 7 days, 30 days or 90 days), the **Include
 test servers** setting and an optional category filter apply to every tab:
@@ -112,6 +112,7 @@ or redefined field increments `schema_version`.
 | `anomalies` | `{severity, code, message}`, warnings first. Codes: `service_not_ready`, `discord_disconnected`, `draining`, `queue_near_capacity`, `storage_unavailable`, `storage_loss`, `failure_rate_spike` (at least 10 points and 1.5× the previous window, each with 5+ finished sessions), `failure_rate_high` (25%+ with no comparable previous window), `new_error_code` (2+ sessions, absent from the previous window), `unknown_outcomes`, `deliveries_dropped`, `net_server_loss`, `failures_truncated`. |
 | `summary` | The Markdown text used by **Copy summary**. |
 | `lookup` | Only with `reference`: `reference`, `found`, `session` (`reference`, `created`, `updated`, `revision`, `is_test`, `status`, `files`, `failures`, `failure_data`) and `events` (up to 500, oldest first: `at`, `run_id`, `file_index`, `event`, `source`, `data`). Pseudonymous keys and the internal session ID are omitted. An unknown reference returns `found: false`. |
+| `usage` | `servers` and `users`: up to 20 each, ranked by deliveries then sessions in the window. Each row has `key` (pseudonym), `name` and `discord_id` (null until a name is recorded), `sessions`, `delivered`, `files`, `active_days`, `last_used` and `latest_reference`. Servers add `users`; users add `servers` and `latest_server` (the name of the server of their latest session). |
 | Earlier panels | `totals`, `statuses`, `groups` (top 20 per category plus `revision` and `failure_stage`), `activity` (UTC day × event counts), `adoption`, `performance` (comparable encoding groups), `files` (adds `unchanged_percent`, `remuxed_percent`), `retries`, `collection`, `sessions` (latest 100, including pseudonymous `user_key`/`guild_key`), `events` (the reference's timeline). |
 
 The page's **Export session JSON** saves `lookup` with `schema_version` and an
@@ -184,7 +185,10 @@ not stored in event history.
 Fields are allowlisted and range checked server-side. Never store video bytes,
 filenames, captions, raw errors, raw user agents, raw Discord identifiers,
 usernames, private links, or credentials in event history. HMAC user/server
-pseudonyms enable windowed adoption counts. Browser family/major version,
+pseudonyms enable windowed adoption counts. A separate `names` table maps
+each pseudonym to its current Discord server name or username and ID for the
+Usage tab; a name is deleted a day after no retained session refers to it.
+Browser family/major version,
 device category, video properties, error categories, and timings are untrusted
 facts for diagnosis, never authorization or delivery decisions. Existing private
 Discord alerts retain their separately documented identity data.

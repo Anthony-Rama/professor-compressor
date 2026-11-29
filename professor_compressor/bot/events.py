@@ -101,9 +101,19 @@ class GuildEvents:
         self.topgg_stats = topgg_stats
 
     async def on_guild_join(self, guild: discord.Guild) -> None:
+        self.tracker.remember_server(guild.id, guild.name)
         self._membership_changed(
             guild, "installed", "🟢 **Professor Compressor installed**"
         )
+
+    async def on_guild_available(self, guild: discord.Guild) -> None:
+        self.tracker.remember_server(guild.id, guild.name)
+
+    async def on_guild_update(
+        self, before: discord.Guild, after: discord.Guild
+    ) -> None:
+        if before.name != after.name:
+            self.tracker.remember_server(after.id, after.name)
 
     async def on_guild_remove(self, guild: discord.Guild) -> None:
         self._membership_changed(

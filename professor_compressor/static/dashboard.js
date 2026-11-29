@@ -1086,6 +1086,67 @@ function renderGrowth(d) {
     group(el("group-" + field), d.groups?.[field]);
 }
 
+// A stored Discord name with its ID, or the short pseudonym when none is stored.
+function identity(kind, row) {
+  const box = document.createElement("div"),
+    name = document.createElement("span"),
+    detail = document.createElement("span");
+  name.textContent = row.name || kind + " " + String(row.key || "").slice(0, 8);
+  detail.className = "subtle";
+  detail.textContent = row.name ? "ID " + row.discord_id : "Name not recorded yet";
+  box.append(name, detail);
+  return box;
+}
+function deliveries(rows) {
+  const most = Math.max(1, ...rows.map((row) => row.delivered || 0));
+  return (value, row) =>
+    bar((value || 0) / most, number(value) + " of " + number(row.sessions) + " sessions");
+}
+function renderUsage(d, t) {
+  const u = d.usage || {},
+    servers = u.servers || [],
+    users = u.users || [];
+  cards(el("usage-summary"), [
+    ["Servers", number(t.servers), "With a session in the window"],
+    ["Users", number(t.users), "With a session in the window"],
+  ]);
+  const shared = [
+    ["Files", "files", number, "number"],
+    ["Active days", "active_days", number, "number"],
+    [
+      "Last used",
+      "last_used",
+      (value) => (typeof value === "number" ? age(Date.now() / 1000 - value) + " ago" : "—"),
+    ],
+  ];
+  table(
+    el("usage-servers"),
+    [
+      ["Server", "name", (_, row) => identity("Server", row)],
+      ["Deliveries", "delivered", deliveries(servers)],
+      ["Users", "users", number, "number"],
+      ...shared,
+    ],
+    servers,
+    "No server activity yet",
+    "Try another window or include test servers.",
+  );
+  table(
+    el("usage-users"),
+    [
+      ["User", "name", (_, row) => identity("User", row)],
+      ["Latest server", "latest_server", (value) => value || "—"],
+      ["Deliveries", "delivered", deliveries(users)],
+      ["Servers", "servers", number, "number"],
+      ...shared,
+      ["Latest session", "latest_reference", (value) => referenceButton(value)],
+    ],
+    users,
+    "No user activity yet",
+    "Try another window or include test servers.",
+  );
+}
+
 function renderServers(events, r, window) {
   const target = el("servers-chart"),
     points = events
@@ -1363,6 +1424,7 @@ function render(d) {
   renderFailures(d, t, d.retries || {});
   renderPerformance(d, d.timings || {}, d.files || {});
   renderGrowth(d);
+  renderUsage(d, t);
   renderSessionTable(d);
   renderSystem(d, r, s, r.counters || {});
   renderCollectionStatus(d, t, s);

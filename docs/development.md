@@ -55,6 +55,8 @@ the security or privacy impact, and how the change was verified.
   addresses, user content, or private upload links.
 - Diagnostic history must follow [the observability schema](observability.md):
   allowlisted numeric media measurements and keyed user/server pseudonyms only.
+  Server names, usernames and Discord IDs belong only in the separate `names`
+  table that backs the Usage tab.
   Never add media contents, filenames, captions, raw identifiers, IPs, credentials,
   private links, or raw errors. Existing private operator alerts have a separate
   identity-data policy documented in the Privacy Policy.
