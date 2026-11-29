@@ -1412,3 +1412,26 @@ for (const width of [375, 1440]) {
     await page.screenshot({ path: test.info().outputPath(`layout-${width}.png`), fullPage: true });
   });
 }
+
+test("large-video tip shows on phones and tablets only", async ({ browser, request }) => {
+  for (const [options, visible] of [
+    [{ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, true],
+    [{ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }, true],
+    [{ viewport: { width: 1280, height: 800 } }, false],
+  ]) {
+    const context = await browser.newContext(options);
+    try {
+      const page = await context.newPage();
+      await openSession(page, request);
+      const tip = page.locator("#mobile-tip");
+      if (visible) {
+        await expect(tip).toBeVisible();
+        await expect(tip).toHaveText(
+          "We're actively improving the mobile experience. For large videos, use a computer for best results.",
+        );
+      } else await expect(tip).toBeHidden();
+    } finally {
+      await context.close();
+    }
+  }
+});
