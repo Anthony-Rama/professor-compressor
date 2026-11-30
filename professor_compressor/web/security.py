@@ -47,6 +47,10 @@ async def browser_security_headers(
         # Unversioned browser modules import each other; revalidating keeps a
         # browser from combining cached files with newly deployed ones.
         response.headers["Cache-Control"] = "no-cache"
+        if request.path.endswith(".webp"):
+            # aiohttp's static type table has no .webp before Python 3.13; a
+            # type set here is kept when the file response is prepared.
+            response.headers["Content-Type"] = "image/webp"
     if request.path.startswith("/upload/") or request.path in {
         "/healthz",
         "/readyz",
