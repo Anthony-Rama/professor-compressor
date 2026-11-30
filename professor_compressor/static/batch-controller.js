@@ -577,8 +577,8 @@ export function startBatchController(config, modules) {
 
   const QUALITY_LABELS = {
     low: "Low quality",
-    reduced: "Very low quality (240p)",
-    too_long: "Too long to send",
+    reduced: "Very low · 240p",
+    too_long: "Too long",
   };
   const qualityDialog = document.getElementById("quality-dialog");
 
@@ -612,16 +612,34 @@ export function startBatchController(config, modules) {
       : "They're long for this server's " +
         limit +
         " upload limit, so they'll look blurry. Shorter clips look better.";
+    qualityDialog.dataset.state = tooLong ? "block" : "warn";
+    document.getElementById("quality-icon").className =
+      "icon " + (tooLong ? "icon-video-off" : "icon-warning");
     const list = document.getElementById("quality-list");
     list.replaceChildren(
-      ...flagged.map(({ state, duration, mode }) => {
+      ...flagged.map(({ state, duration, mode }, index) => {
         const item = document.createElement("li"),
+          thumb = document.createElement("span"),
+          icon = document.createElement("span"),
+          text = document.createElement("span"),
           name = document.createElement("strong"),
-          detail = document.createElement("span");
-        if (mode === "too_long") item.className = "too-long";
+          length = document.createElement("span"),
+          tag = document.createElement("span");
+        item.className = "quality-item";
+        item.dataset.mode = mode;
+        item.style.setProperty("--i", String(index));
+        thumb.className = "quality-thumb";
+        thumb.setAttribute("aria-hidden", "true");
+        icon.className = "icon icon-video";
+        thumb.append(icon);
+        text.className = "quality-text";
         name.textContent = state.file.name;
-        detail.textContent = clipLength(duration) + " · " + QUALITY_LABELS[mode];
-        item.append(name, detail);
+        name.title = state.file.name;
+        length.textContent = clipLength(duration);
+        text.append(name, length);
+        tag.className = "quality-tag";
+        tag.textContent = QUALITY_LABELS[mode];
+        item.append(thumb, text, tag);
         return item;
       }),
     );
@@ -629,16 +647,30 @@ export function startBatchController(config, modules) {
       back = document.getElementById("quality-back");
     confirm.hidden = tooLong;
     return new Promise((resolve) => {
+      let settled = false;
       const close = (confirmed) => {
-        qualityDialog.oncancel = null;
-        if (qualityDialog.open) qualityDialog.close();
+        if (settled) return;
+        settled = true;
         if (confirmed)
           for (const item of flagged) item.state.allowReducedQuality = item.mode === "reduced";
+        const finish = () => {
+          qualityDialog.classList.remove("closing");
+          if (qualityDialog.open) qualityDialog.close();
+        };
+        // Let the closing animation play; it is skipped when motion is reduced.
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) finish();
+        else {
+          qualityDialog.classList.add("closing");
+          setTimeout(finish, 180);
+        }
         resolve(confirmed);
       };
       confirm.onclick = () => close(true);
       back.onclick = () => close(false);
-      qualityDialog.oncancel = () => close(false);
+      qualityDialog.oncancel = (event) => {
+        event.preventDefault();
+        close(false);
+      };
       qualityDialog.showModal();
       (tooLong ? back : confirm).focus();
     });

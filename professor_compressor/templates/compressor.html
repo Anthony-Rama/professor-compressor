@@ -47,8 +47,13 @@
   </div>
 </div>
 <dialog class="quality-dialog" id="quality-dialog" aria-labelledby="quality-title" aria-describedby="quality-intro">
-  <h2 id="quality-title">Some videos will look low quality</h2>
-  <p id="quality-intro"></p>
+  <div class="quality-head">
+    <span class="quality-badge" aria-hidden="true"><span class="icon icon-warning" id="quality-icon"></span></span>
+    <div>
+      <h2 id="quality-title">Some videos will look low quality</h2>
+      <p id="quality-intro"></p>
+    </div>
+  </div>
   <ul class="quality-list" id="quality-list"></ul>
   <div class="quality-actions">
     <button type="button" class="secondary" id="quality-back">Go back</button>

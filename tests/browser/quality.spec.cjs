@@ -80,7 +80,8 @@ test("low quality asks first and Go back starts nothing", async ({ page, request
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Some videos will look low quality");
   await expect(dialog).toContainText("long-30.mp4");
-  await expect(dialog).toContainText("30 sec · Low quality");
+  await expect(dialog.locator(".quality-item")).toContainText(["30 sec"]);
+  await expect(dialog.locator(".quality-tag")).toHaveText(["Low quality"]);
   await expect(page.locator("#quality-confirm")).toBeFocused();
   await page.locator("#quality-back").click();
   await expect(dialog).toBeHidden();
@@ -103,7 +104,7 @@ test("too-long clips can be confirmed at 240p and still fit", async ({ page, req
   await openSession(page, request);
   await choose(page, 60);
   await page.locator("#submit").click();
-  await expect(page.locator("#quality-dialog")).toContainText("60 sec · Very low quality (240p)");
+  await expect(page.locator("#quality-dialog .quality-tag")).toHaveText(["Very low · 240p"]);
   await page.locator("#quality-confirm").click();
   await expect(page.locator("#phase-title")).toHaveText("Delivered to Discord", {
     timeout: 120000,
@@ -119,7 +120,9 @@ test("a clip too long even for 240p offers only Go back", async ({ page, request
   await page.locator("#submit").click();
   const dialog = page.locator("#quality-dialog");
   await expect(dialog).toContainText("A video is too long to send");
-  await expect(dialog).toContainText("3 min · Too long to send");
+  await expect(dialog.locator(".quality-item")).toContainText(["3 min"]);
+  await expect(dialog.locator(".quality-tag")).toHaveText(["Too long"]);
+  await expect(dialog).toHaveAttribute("data-state", "block");
   await expect(page.locator("#quality-confirm")).toBeHidden();
   await expect(page.locator("#quality-back")).toBeFocused();
   await page.keyboard.press("Escape");
