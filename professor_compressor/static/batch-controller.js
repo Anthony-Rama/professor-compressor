@@ -4,6 +4,7 @@ import {
   FAILURE_REPORT_RETRY_STATUSES,
   createEmitter,
   processingError,
+  qualityPlan,
   randomHex,
   readableSize,
   readableTime,
@@ -574,9 +575,79 @@ export function startBatchController(config, modules) {
     cancelButton.disabled = true;
   });
 
+  const QUALITY_LABELS = {
+    low: "Low quality",
+    reduced: "Very low quality (240p)",
+    too_long: "Too long to send",
+  };
+  const qualityDialog = document.getElementById("quality-dialog");
+
+  function clipLength(seconds) {
+    return seconds < 90 ? Math.round(seconds) + " sec" : Math.round(seconds / 60) + " min";
+  }
+
+  // Ask before compressing clips that will look low quality. Returns null when
+  // nothing needs asking, so Compress then starts without yielding; otherwise a
+  // promise of the user's answer. Clips whose length the browser could not read
+  // are still checked by the encoder later.
+  function confirmQuality() {
+    const flagged = [];
+    for (const state of fileSelection.files) {
+      state.allowReducedQuality = false;
+      const duration = fileSelection.durationOf(state);
+      if (!duration || state.file.size <= encoder.unchangedLimitBytes()) continue;
+      const { mode } = qualityPlan(encoder.outputTargetBytes(), duration);
+      if (mode !== "standard") flagged.push({ state, duration, mode });
+    }
+    if (!flagged.length || typeof qualityDialog?.showModal !== "function") return null;
+    const tooLong = flagged.some((item) => item.mode === "too_long");
+    const limit = Math.round(DISCORD_LIMIT_BYTES / (1024 * 1024)) + " MB";
+    document.getElementById("quality-title").textContent = tooLong
+      ? "A video is too long to send"
+      : "Some videos will look low quality";
+    document.getElementById("quality-intro").textContent = tooLong
+      ? "It can't fit this server's " +
+        limit +
+        " upload limit, even at low quality. Trim it or remove it to continue."
+      : "They're long for this server's " +
+        limit +
+        " upload limit, so they'll look blurry. Shorter clips look better.";
+    const list = document.getElementById("quality-list");
+    list.replaceChildren(
+      ...flagged.map(({ state, duration, mode }) => {
+        const item = document.createElement("li"),
+          name = document.createElement("strong"),
+          detail = document.createElement("span");
+        if (mode === "too_long") item.className = "too-long";
+        name.textContent = state.file.name;
+        detail.textContent = clipLength(duration) + " · " + QUALITY_LABELS[mode];
+        item.append(name, detail);
+        return item;
+      }),
+    );
+    const confirm = document.getElementById("quality-confirm"),
+      back = document.getElementById("quality-back");
+    confirm.hidden = tooLong;
+    return new Promise((resolve) => {
+      const close = (confirmed) => {
+        qualityDialog.oncancel = null;
+        if (qualityDialog.open) qualityDialog.close();
+        if (confirmed)
+          for (const item of flagged) item.state.allowReducedQuality = item.mode === "reduced";
+        resolve(confirmed);
+      };
+      confirm.onclick = () => close(true);
+      back.onclick = () => close(false);
+      qualityDialog.oncancel = () => close(false);
+      qualityDialog.showModal();
+      (tooLong ? back : confirm).focus();
+    });
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (running || fileSelection.hasPending()) return;
+    // A second submit while the quality question is open must not start a run.
+    if (running || fileSelection.hasPending() || qualityDialog?.open) return;
     if (sessionExpired() && !preparedResults) {
       updateExpiry();
       showMessage("This session expired. Run /compress for a new link before processing videos.");
@@ -591,6 +662,10 @@ export function startBatchController(config, modules) {
         "Wait until every clip is Ready. Reselect or remove any clip that could not be prepared.",
       );
       return;
+    }
+    if (!preparedResults) {
+      const answer = confirmQuality();
+      if (answer && (!(await answer) || running)) return;
     }
     diagnostic.begin();
     fileSelection.flushPreparationReports();

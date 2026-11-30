@@ -364,3 +364,11 @@ class EventStoreTests(EventStoreTestCase):
                 connection.execute("SELECT COUNT(*) FROM events").fetchone()[0], 1
             )
         self.assertEqual(worker.errors, 1)
+
+
+class QualityModeContractTests(EventStoreTestCase):
+    def test_quality_mode_is_an_allowlisted_enum(self):
+        self.assertEqual(
+            sanitize({"quality_mode": "reduced"}), {"quality_mode": "reduced"}
+        )
+        self.assertEqual(sanitize({"quality_mode": "<b>reduced</b>"}), {})

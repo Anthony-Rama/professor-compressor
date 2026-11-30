@@ -5,6 +5,7 @@ import {
   bytesToGiB,
   codedError,
   fileStatusKind,
+  readDuration,
   readableSize,
 } from "./shared.js";
 
@@ -225,9 +226,14 @@ export function createFileSelection({
         fraction: 0,
         removed: false,
         report: preparationReport(index + 1, file.size),
+        duration: null,
       };
       inputCopies.set(identity, copy);
       void prepareInputCopy(copy);
+      // Read early so Compress can warn about long clips before any work starts.
+      void readDuration(file).then((seconds) => {
+        copy.duration = seconds;
+      });
     }
     return copy;
   }
@@ -603,6 +609,8 @@ export function createFileSelection({
       return selectedFiles;
     },
     isReady: (state) => inputCopies.get(state.identity)?.phase === "ready",
+    // Seconds, or null when the browser could not read the length.
+    durationOf: (state) => inputCopies.get(state.identity)?.duration ?? null,
     hasPending: () => pendingSelections > 0,
     refreshPreparation,
     flushPreparationReports,

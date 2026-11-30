@@ -46,6 +46,15 @@
     <strong>Drop to add videos</strong>
   </div>
 </div>
+<dialog class="quality-dialog" id="quality-dialog" aria-labelledby="quality-title" aria-describedby="quality-intro">
+  <h2 id="quality-title">Some videos will look low quality</h2>
+  <p id="quality-intro"></p>
+  <ul class="quality-list" id="quality-list"></ul>
+  <div class="quality-actions">
+    <button type="button" class="secondary" id="quality-back">Go back</button>
+    <button type="button" class="btn-primary" id="quality-confirm">Compress anyway</button>
+  </div>
+</dialog>
 <noscript><p class="message error">JavaScript is required to process videos. Enable it, then reload this page.</p></noscript>
 <form id="upload" class="workspace">
   <div class="col-main">

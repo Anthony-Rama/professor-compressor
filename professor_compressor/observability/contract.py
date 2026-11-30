@@ -245,6 +245,7 @@ ENUMS = {
     "device": {"desktop", "mobile", "unknown"},
     "engine": {"multithreaded", "single-threaded", "unused"},
     "path": {"unchanged", "remuxed", "converted", "compressed"},
+    "quality_mode": {"standard", "low", "reduced"},
     "outcome": {"delivered", "failed", "cancelled"},
     "category": {
         "none",
