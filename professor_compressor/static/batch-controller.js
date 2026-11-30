@@ -613,8 +613,6 @@ export function startBatchController(config, modules) {
         limit +
         " upload limit, so they'll look blurry. Shorter clips look better.";
     qualityDialog.dataset.state = tooLong ? "block" : "warn";
-    document.getElementById("quality-icon").className =
-      "icon " + (tooLong ? "icon-video-off" : "icon-warning");
     const list = document.getElementById("quality-list");
     list.replaceChildren(
       ...flagged.map(({ state, duration, mode }, index) => {
