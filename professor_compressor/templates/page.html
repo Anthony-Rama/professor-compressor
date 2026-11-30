@@ -331,6 +331,74 @@ __THEME_CSS__
     }
     #cancel:disabled { opacity: .55; cursor: not-allowed; }
     .submit-help { color: var(--text-soft); font-size: 13px; text-align: center; }
+    .quality-dialog { width: min(460px, calc(100vw - 32px)); max-width: none; padding: 24px;
+                      border: 1px solid var(--border); border-radius: 22px; background: var(--surface);
+                      color: var(--text); box-shadow: 0 24px 70px rgba(0, 0, 0, .35); }
+    .quality-dialog::backdrop { background: rgba(8, 10, 20, .55); backdrop-filter: blur(4px);
+                                -webkit-backdrop-filter: blur(4px); }
+    .quality-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px; }
+    .quality-badge { display: grid; place-items: center; width: 46px; height: 46px; flex: none;
+                     border-radius: 14px; background: var(--warning-tint); color: var(--warning); }
+    .quality-badge .icon { width: 24px; height: 24px; }
+    .quality-dialog[data-state="block"] .quality-badge { background: var(--danger-tint);
+                                                         color: var(--danger); }
+    .quality-dialog h2 { margin: 2px 0 6px; font: 700 19px/1.3 var(--font); }
+    .quality-dialog p { margin: 0; color: var(--text-soft); font-size: 14px; line-height: 1.5; }
+    .quality-list { display: flex; flex-direction: column; gap: 8px; max-height: 40vh; margin: 0 0 20px;
+                    padding: 0; overflow-y: auto; list-style: none; }
+    .quality-item { display: flex; gap: 12px; align-items: center; padding: 10px 12px;
+                    border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+    .quality-thumb { display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+                     border-radius: 10px; background: var(--accent-tint); color: var(--accent-text); }
+    .quality-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+    .quality-text strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .quality-text span { color: var(--text-soft); font-size: 12.5px; }
+    .quality-tag { flex: none; padding: 4px 10px; border: 1px solid var(--warning-border); border-radius: 999px;
+                   background: var(--warning-tint); color: var(--warning); font: 600 12px/1.3 var(--font);
+                   white-space: nowrap; }
+    .quality-item[data-mode="reduced"] .quality-tag { border-color: color-mix(in srgb, var(--danger) 40%, var(--warning-border));
+                                                      color: color-mix(in srgb, var(--danger) 45%, var(--warning)); }
+    .quality-item[data-mode="too_long"] .quality-tag { border-color: var(--danger-border);
+                                                       background: var(--danger-tint); color: var(--danger); }
+    .quality-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .quality-actions button { flex: 1 1 150px; min-height: 48px; border-radius: 14px;
+                              font: 600 15px/1.2 var(--font); cursor: pointer;
+                              transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }
+    .quality-actions button:hover { transform: translateY(-1px); }
+    .quality-actions button:active { transform: translateY(0) scale(.98); }
+    .quality-actions .btn-primary { border: 0; box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent); }
+    .quality-actions .secondary { border: 1px solid var(--border); background: transparent;
+                                  color: var(--text); }
+    .quality-actions .secondary:hover { background: var(--surface-2); }
+    @media (max-width: 600px) {
+      .quality-dialog { width: 100%; margin: auto 0 0; padding: 28px 20px calc(20px + env(safe-area-inset-bottom));
+                        border-width: 1px 0 0; border-radius: 24px 24px 0 0; }
+      .quality-dialog::before { content: ""; position: absolute; top: 10px; left: 50%; width: 40px; height: 4px;
+                                border-radius: 999px; background: var(--border); transform: translateX(-50%); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .quality-dialog[open] { animation: quality-in .32s cubic-bezier(.2, .9, .3, 1.15) both; }
+      .quality-dialog[open]::backdrop { animation: quality-fade .25s ease both; }
+      .quality-dialog.closing { animation: quality-out .18s ease-in both; }
+      .quality-dialog.closing::backdrop { animation: quality-fade .18s ease reverse both; }
+      .quality-dialog[open] .quality-badge { animation: quality-pop .5s cubic-bezier(.3, 1.6, .5, 1) .08s both; }
+      .quality-dialog[data-state="block"][open] .quality-badge .icon { animation: quality-nudge .45s ease .45s both; }
+      .quality-dialog[open] .quality-item { animation: quality-item-in .34s ease both;
+                                            animation-delay: calc(120ms + var(--i, 0) * 70ms); }
+      @media (max-width: 600px) {
+        .quality-dialog[open] { animation-name: quality-sheet-in; }
+        .quality-dialog.closing { animation-name: quality-sheet-out; }
+      }
+    }
+    @keyframes quality-in { from { opacity: 0; transform: translateY(18px) scale(.95); } }
+    @keyframes quality-out { to { opacity: 0; transform: translateY(10px) scale(.97); } }
+    @keyframes quality-sheet-in { from { transform: translateY(100%); } }
+    @keyframes quality-sheet-out { to { transform: translateY(100%); } }
+    @keyframes quality-fade { from { opacity: 0; } }
+    @keyframes quality-pop { 0% { opacity: 0; transform: scale(.4); } 70% { transform: scale(1.12); }
+                             100% { opacity: 1; transform: scale(1); } }
+    @keyframes quality-nudge { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+    @keyframes quality-item-in { from { opacity: 0; transform: translateX(-10px); } }
     .submit-help:empty { display: none; }
     #downloads { display: flex; flex-direction: column; gap: 8px; }
     #downloads p { color: var(--text-soft); font-size: 14px; }

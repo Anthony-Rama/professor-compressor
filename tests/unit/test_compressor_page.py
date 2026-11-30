@@ -161,10 +161,15 @@ class OutputSizeTargetingTests(unittest.TestCase):
     def setUp(self) -> None:
         self.encoder = (self.STATIC / "video-encoder.js").read_text()
         self.controller = (self.STATIC / "batch-controller.js").read_text()
+        self.shared = (self.STATIC / "shared.js").read_text()
 
     def test_targets_most_of_discords_safe_upload_size(self) -> None:
-        self.assertIn("const OUTPUT_TARGET_RATIO = 0.97;", self.encoder)
-        self.assertIn("effectiveTargetBytes * 8 * OUTPUT_TARGET_RATIO", self.encoder)
+        self.assertIn("export const OUTPUT_TARGET_RATIO = 0.97;", self.shared)
+        self.assertIn("targetBytes * 8 * OUTPUT_TARGET_RATIO", self.shared)
+        self.assertIn(
+            "qualityPlan(effectiveTargetBytes, duration, Boolean(audioStream))",
+            self.encoder,
+        )
 
     def test_caps_each_output_to_the_batch_relay_limit(self) -> None:
         # Each file gets an equal share of the relay's combined batch limit.

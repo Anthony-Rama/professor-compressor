@@ -1,5 +1,5 @@
 // FFmpeg lifecycle, media probing, and size-targeted encoding.
-import { codedError, processingError } from "./shared.js";
+import { OUTPUT_TARGET_RATIO, codedError, processingError, qualityPlan } from "./shared.js";
 
 export function createVideoEncoder({
   assetPrefix: ASSET_PREFIX,
@@ -16,7 +16,6 @@ export function createVideoEncoder({
   noteEncodingProgress,
   events,
 }) {
-  const OUTPUT_TARGET_RATIO = 0.97;
   const SINGLE_CORE_BASE = ASSET_PREFIX + "/core-esm";
   const MULTI_CORE_BASE = ASSET_PREFIX + "/core-mt-esm";
   const DIAGNOSTIC_ASSET_BUILD = ASSET_PREFIX.split("/").pop();
@@ -36,6 +35,16 @@ export function createVideoEncoder({
   function safeOriginalName(filename, index) {
     return safeStem(filename, index) + ".mp4";
   }
+
+  // Standard output is up to 720p at 30 fps; reduced output is 240p at 15 fps.
+  const STANDARD_SCALE =
+    "fps=fps='min(source_fps,30)'," +
+    "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease," +
+    "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+  const REDUCED_SCALE =
+    "fps=fps='min(source_fps,15)'," +
+    "scale=w='min(426,iw)':h='min(240,ih)':force_original_aspect_ratio=decrease," +
+    "scale=trunc(iw/2)*2:trunc(ih/2)*2";
 
   function outputTargetBytes() {
     const batchTargetBytes = Math.floor(MAX_BATCH_BYTES / Math.max(1, getFiles().length));
@@ -346,12 +355,16 @@ export function createVideoEncoder({
           "UNSUPPORTED_CODEC",
         );
       }
-      const audioKbps = audioStream ? 96 : 0;
+      const plan = qualityPlan(effectiveTargetBytes, duration, Boolean(audioStream));
+      const reduced = plan.mode === "reduced";
+      state.qualityMode = plan.mode;
+      const audioKbps = plan.audioKbps;
       state.audioKbps = audioKbps;
-      const usableBits = effectiveTargetBytes * 8 * OUTPUT_TARGET_RATIO;
-      const budgetVideoKbps = Math.floor(usableBits / duration / 1000 - audioKbps);
+      const budgetVideoKbps = plan.videoKbps;
+      const minVideoKbps = plan.minVideoKbps;
       function requireEncodingBudget() {
-        if (budgetVideoKbps < 100) {
+        // Reduced quality needs the user's confirmation, given before Compress.
+        if (plan.mode === "too_long" || (reduced && !state.allowReducedQuality)) {
           diagnostic.mark("validation");
           throw codedError(
             "This video is too long to fit the available upload limit with the current video and audio settings. " +
@@ -360,10 +373,7 @@ export function createVideoEncoder({
           );
         }
       }
-      const scale =
-        "fps=fps='min(source_fps,30)'," +
-        "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease," +
-        "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+      const scale = reduced ? REDUCED_SCALE : STANDARD_SCALE;
       const job = {
         batchMetrics,
         file,
@@ -376,6 +386,7 @@ export function createVideoEncoder({
         duration,
         audioKbps,
         budgetVideoKbps,
+        minVideoKbps,
         requireEncodingBudget,
         scale,
       };
@@ -602,7 +613,8 @@ export function createVideoEncoder({
 
   async function encodeToTarget(state, job) {
     const { file, format, inputName, outputName, effectiveTargetBytes } = job;
-    const { duration, audioKbps, budgetVideoKbps, requireEncodingBudget, scale } = job;
+    const { duration, audioKbps, budgetVideoKbps, minVideoKbps, requireEncodingBudget, scale } =
+      job;
     requireEncodingBudget();
     let videoKbps = budgetVideoKbps;
     async function encode(bitrate) {
@@ -656,7 +668,7 @@ export function createVideoEncoder({
     let output = await ffmpeg.readFile(outputName);
     if (output.byteLength > effectiveTargetBytes) {
       const correction = effectiveTargetBytes / output.byteLength;
-      videoKbps = Math.max(100, Math.floor(videoKbps * correction * OUTPUT_TARGET_RATIO));
+      videoKbps = Math.max(minVideoKbps, Math.floor(videoKbps * correction * OUTPUT_TARGET_RATIO));
       await removeVirtualFile(outputName);
       currentAttempt = 2;
       events.emit("fileStatus", state, "Adjusting final size", 0);
@@ -748,6 +760,7 @@ export function createVideoEncoder({
             : result.diagnostic.video_kbps === null
               ? "converted"
               : "compressed",
+          quality_mode: state.encodingAttempts ? state.qualityMode : undefined,
           ...state.inputMedia,
           ...state.outputMedia,
         };
@@ -818,6 +831,7 @@ export function createVideoEncoder({
   return {
     videoSignature,
     unchangedLimitBytes,
+    outputTargetBytes,
     compressWithRetry,
     get loaded() {
       return ffmpeg !== null;

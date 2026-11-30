@@ -84,3 +84,73 @@ export function randomHex() {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+// Picture and sound budgets, in kbps. Standard output is up to 720p at 30 fps;
+// a clip too long for that can still be sent at 240p and 15 fps once the user
+// confirms the reduced quality.
+export const OUTPUT_TARGET_RATIO = 0.97;
+const STANDARD = { audioKbps: 96, minVideoKbps: 100 };
+const REDUCED = { audioKbps: 32, minVideoKbps: 40 };
+// Below this, standard output is expected to look clearly low quality.
+export const LOW_QUALITY_VIDEO_KBPS = 300;
+
+// Plan one clip's encode. mode is "standard", "low" (confirm first), "reduced"
+// (240p; confirm first) or "too_long" (cannot be sent even at 240p).
+export function qualityPlan(targetBytes, durationSeconds, hasAudio = true) {
+  const totalKbps = (targetBytes * 8 * OUTPUT_TARGET_RATIO) / durationSeconds / 1000;
+  for (const [settings, mode] of [
+    [STANDARD, null],
+    [REDUCED, "reduced"],
+  ]) {
+    const audioKbps = hasAudio ? settings.audioKbps : 0;
+    const videoKbps = Math.floor(totalKbps - audioKbps);
+    if (videoKbps >= settings.minVideoKbps)
+      return {
+        mode: mode || (videoKbps < LOW_QUALITY_VIDEO_KBPS ? "low" : "standard"),
+        videoKbps,
+        audioKbps,
+        minVideoKbps: settings.minVideoKbps,
+      };
+  }
+  return {
+    mode: "too_long",
+    videoKbps: 0,
+    audioKbps: hasAudio ? REDUCED.audioKbps : 0,
+    minVideoKbps: REDUCED.minVideoKbps,
+  };
+}
+
+// A clip's length from the browser's own media parser, without copying the
+// file. Resolves null when the browser cannot read it (some MKV or AVI files).
+export function readDuration(file, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    let video;
+    let url = "";
+    let timer = 0;
+    let done = false;
+    const finish = (value) => {
+      // Clearing the source below can fire "error"; settle only once.
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (video) {
+        video.removeAttribute("src");
+        video.load();
+      }
+      if (url) URL.revokeObjectURL(url);
+      resolve(Number.isFinite(value) && value > 0 ? value : null);
+    };
+    try {
+      video = document.createElement("video");
+      video.preload = "metadata";
+      video.muted = true;
+      video.addEventListener("loadedmetadata", () => finish(video.duration), { once: true });
+      video.addEventListener("error", () => finish(null), { once: true });
+      timer = setTimeout(() => finish(null), timeoutMs);
+      url = URL.createObjectURL(file);
+      video.src = url;
+    } catch (_) {
+      finish(null);
+    }
+  });
+}
