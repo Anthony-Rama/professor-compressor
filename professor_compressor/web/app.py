@@ -1,6 +1,7 @@
 """The aiohttp application and its route table, in registration order."""
 
 import asyncio
+import mimetypes
 from collections.abc import AsyncIterator, Callable
 
 from aiohttp import web
@@ -20,6 +21,10 @@ from .rate_limit import request_ip
 from .report_routes import ReportRoutes
 from .security import browser_security_headers
 from .session_routes import SessionRoutes
+
+# Python 3.11 does not map .webp; static WebP images would be served as
+# application/octet-stream.
+mimetypes.add_type("image/webp", ".webp")
 
 GOOGLE_VERIFICATION_FILENAME = "googlec910ef324dae35ac.html"
 
