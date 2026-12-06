@@ -3,7 +3,7 @@
 import json
 from html import escape
 
-from ...branding import TOPGG_LISTING_URL
+from ...branding import KOFI_TIP_URL, TOPGG_LISTING_URL
 from ...paths import TEMPLATES
 from ..assets import ASSET_PREFIX
 from .theme import with_shared_markup
@@ -14,7 +14,11 @@ _SESSION_FOOTER = (TEMPLATES / "session-footer.html").read_text(encoding="utf-8"
 def _fragment(name: str) -> str:
     """Load an HTML fragment that is inserted into another document."""
     text = (TEMPLATES / name).read_text(encoding="utf-8").rstrip("\n")
-    return with_shared_markup(text.replace("__SESSION_FOOTER__", _SESSION_FOOTER))
+    return with_shared_markup(
+        text.replace("__SESSION_FOOTER__", _SESSION_FOOTER).replace(
+            "__KOFI_TIP_URL__", KOFI_TIP_URL
+        )
+    )
 
 
 _COMPRESSOR_TEMPLATE = _fragment("compressor.html")

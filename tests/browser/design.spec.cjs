@@ -146,18 +146,35 @@ test("the shared footer stays available on the compressor and completed delivery
       "Website",
       "Privacy Policy",
       "Terms of Service",
-      "Third-party notices",
+      "Third-Party Notices",
       "Contact Support",
       "Support Discord",
+      "Leave a Tip!",
     ]);
+    await expect(footer.getByRole("link", { name: "Leave a Tip!" })).toHaveAttribute(
+      "href",
+      "https://ko-fi.com/lightningthief",
+    );
     await expect(footer.locator(".theme-menu, .theme-switch")).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
   }
   await openSession(page, request);
   await expectSharedNavigation();
+  const deliveryTip = page.locator(".delivery-tip a");
+  await expect(deliveryTip).toBeHidden();
+  await page.locator("#clips").setInputFiles(join(fixtures, "small.mp4"));
+  await page.locator("#submit").click();
+  await expect(deliveryTip).toBeVisible({ timeout: 60000 });
+  await expect(deliveryTip).toHaveAccessibleName("Leave a Tip!");
+  await expect(deliveryTip).toHaveAttribute("href", "https://ko-fi.com/lightningthief");
   await openDeliveredStatus(page, request);
   await expectSharedNavigation();
+  await expect(deliveryTip).toBeVisible();
   await expect(page.locator(".status-support")).toBeHidden();
+  await page.goto("/");
+  await expect(
+    page.getByRole("contentinfo").getByRole("link", { name: "Leave a Tip!" }),
+  ).toHaveAttribute("href", "https://ko-fi.com/lightningthief");
 });
 
 test("the action bar explains why sending is unavailable", async ({ page, request }) => {

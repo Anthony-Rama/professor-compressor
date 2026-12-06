@@ -236,9 +236,9 @@ class ThemeChoiceMarkupTests(unittest.TestCase):
                 body = documents[name].split("<body>", 1)[1]
                 footer = body.split('<footer class="page-footer session-footer">', 1)[1]
                 container = footer.split("</footer>", 1)[0]
-                self.assertEqual(container.count("<a href="), 6)
-                self.assertEqual(container.count('aria-hidden="true"'), 6)
-                self.assertEqual(container.count('rel="noopener noreferrer"'), 5)
+                self.assertEqual(container.count("<a href="), 7)
+                self.assertEqual(container.count('aria-hidden="true"'), 7)
+                self.assertEqual(container.count('rel="noopener noreferrer"'), 6)
                 for target in (
                     "https://professor-compressor.duckdns.org/",
                     "/privacy",
@@ -246,6 +246,7 @@ class ThemeChoiceMarkupTests(unittest.TestCase):
                     "/brand/third-party-notices.txt",
                     "mailto:professorcompressor.support@gmail.com?",
                     "https://discord.com/invite/32RWwNWyEH",
+                    "https://ko-fi.com/lightningthief",
                 ):
                     self.assertIn(f'href="{target}', container)
                 self.assertNotIn("theme-menu", container)
