@@ -76,7 +76,7 @@ async function checkDelivery() {
       statusLine.textContent =
         "Delivered to Discord. You can return to your channel.\nTo upload more videos, run /compress again.";
       statusLine.classList.add("success");
-      document.getElementById("review-prompt").hidden = false;
+      document.getElementById("delivery-appreciation").hidden = false;
     } else if (body.ready) {
       showState("interrupted");
       heading.textContent = "Upload interrupted";

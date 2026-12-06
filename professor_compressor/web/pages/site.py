@@ -2,7 +2,7 @@
 
 from html import escape
 
-from ...branding import BOT_INVITE_URL, PROJECT_URL
+from ...branding import BOT_INVITE_URL, KOFI_TIP_URL, PROJECT_URL
 from ...paths import TEMPLATES
 from .theme import THEME_CSS, THEME_MENU
 
@@ -35,11 +35,13 @@ def site_footer() -> str:
     <div class="footer-links">
       <a href="/privacy">Privacy Policy</a>
       <a href="/terms">Terms of Service</a>
-      <a href="/brand/third-party-notices.txt">Third-party notices</a>
+      <a href="/brand/third-party-notices.txt">Third-Party Notices</a>
       <a href="{SUPPORT_EMAIL_URL}">Support and contact</a>
       <a href="{SUPPORT_SERVER_URL}">Support server</a>
       <a href="/#listings">Bot listings</a>
       <a href="{PROJECT_URL}">Source code</a>
+      <a href="{KOFI_TIP_URL}" target="_blank" rel="noopener noreferrer">
+        Leave a Tip!</a>
     </div>
     <p>Professor Compressor is not affiliated with Discord.</p>
   </div></footer>"""

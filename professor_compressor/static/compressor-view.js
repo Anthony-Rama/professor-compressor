@@ -138,7 +138,7 @@ export function createCompressorView({ diagnosticReference: DIAGNOSTIC_REFERENCE
 
   function showFeedback(outcome) {
     showSizeSummary(outcome === "success");
-    document.getElementById("review-prompt").hidden = outcome !== "success";
+    document.getElementById("delivery-appreciation").hidden = outcome !== "success";
     document.getElementById("contact-help").hidden = outcome === "success";
     document.getElementById("processing-privacy").hidden = outcome === "success";
     feedbackLink.href =
